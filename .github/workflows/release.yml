@@ -36,7 +36,7 @@ jobs:
         shell: pwsh
         run: ./build/build-msi.ps1 -Version ${{ steps.version.outputs.value }}
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: VisualizadorMD-${{ steps.version.outputs.value }}-x64
           path: artifacts/msi/*.msi
