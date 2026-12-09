@@ -45,37 +45,6 @@ visualizador-md/
 └─ .github/workflows/        Release automático del MSI
 ```
 
-## Desarrollo
-
-Requiere el .NET 10 SDK:
-
-```powershell
-winget install Microsoft.DotNet.SDK.10
-```
-
-Ejecutar con un documento de ejemplo:
-
-```powershell
-dotnet run --project src\VisualizadorMD -- ejemplos\ejemplo.md
-```
-
-Generar el MSI localmente. El resultado queda en `artifacts\msi\`:
-
-```powershell
-.\build\build-msi.ps1
-```
-
-## Publicar una versión
-
-1. Subí el número en `<Version>` de `src/VisualizadorMD/VisualizadorMD.csproj`, y hacé commit y push.
-2. Creá y subí el tag:
-   ```powershell
-   git tag v1.1.0
-   git push origin v1.1.0
-   ```
-
-GitHub Actions ([release.yml](.github/workflows/release.yml)) compila el MSI y crea el release con el `.msi` adjunto.
-
 ## Ideas para seguir
 
 - Resaltado de sintaxis en bloques de código (por ejemplo, ColorCode.Core en el servidor, sin JavaScript).
