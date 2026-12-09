@@ -1,0 +1,84 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- UpgradeCode: NO cambiar nunca. Es lo que permite que una versión nueva reemplace a la anterior. -->
+  <Package Name="Visualizador de Markdown"
+           Manufacturer="BHI Consultora"
+           Version="$(Version)"
+           UpgradeCode="{6B3E2C41-8A57-4F0B-9C3D-2E7A1B5D9F64}"
+           Scope="perMachine"
+           Language="3082"
+           Codepage="1252"
+           Compressed="yes">
+
+    <SummaryInformation Description="Visualizador de archivos Markdown para Windows" />
+
+    <MajorUpgrade DowngradeErrorMessage="Ya hay instalada una versión más nueva de [ProductName]." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="$(IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/ErosLibidus/visualizador-md" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- Windows 10 o superior (VersionNT 603 = 8.1; Windows 10/11 informan 603 o más). -->
+    <Launch Condition="Installed OR VersionNT64 &gt;= 603"
+            Message="[ProductName] requiere Windows 10 u 11 de 64 bits." />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Visualizador de Markdown" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Visualizador de Markdown" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="FileAssociation" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <!-- Todo lo que generó dotnet publish (app autocontenida: no hace falta instalar .NET). -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(AppDir)**">
+        <Exclude Files="$(AppDir)**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="AppShortcut"
+                  Name="Visualizador de Markdown"
+                  Description="Ver archivos Markdown"
+                  Target="[INSTALLFOLDER]VisualizadorMD.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon" />
+        <RegistryValue Root="HKLM" Key="Software\BHI Consultora\VisualizadorMD"
+                       Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+  </Fragment>
+
+  <Fragment>
+    <!--
+      Registra la app en "Abrir con" para .md/.markdown sin robar la asociación predeterminada
+      (en Windows 10/11 el usuario elige la predeterminada; la app aparece como opción).
+    -->
+    <Component Id="FileAssociation" Directory="INSTALLFOLDER">
+      <RegistryKey Root="HKLM" Key="Software\Classes\VisualizadorMD.Markdown">
+        <RegistryValue Type="string" Value="Documento Markdown" KeyPath="yes" />
+        <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]VisualizadorMD.exe,0" />
+        <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]VisualizadorMD.exe&quot; &quot;%1&quot;" />
+      </RegistryKey>
+
+      <RegistryKey Root="HKLM" Key="Software\Classes\Applications\VisualizadorMD.exe">
+        <RegistryValue Name="FriendlyAppName" Type="string" Value="Visualizador de Markdown" />
+        <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]VisualizadorMD.exe&quot; &quot;%1&quot;" />
+        <RegistryValue Key="SupportedTypes" Name=".md" Type="string" Value="" />
+        <RegistryValue Key="SupportedTypes" Name=".markdown" Type="string" Value="" />
+      </RegistryKey>
+
+      <RegistryValue Root="HKLM" Key="Software\Classes\.md\OpenWithProgids" Name="VisualizadorMD.Markdown" Type="string" Value="" />
+      <RegistryValue Root="HKLM" Key="Software\Classes\.markdown\OpenWithProgids" Name="VisualizadorMD.Markdown" Type="string" Value="" />
+    </Component>
+  </Fragment>
+</Wix>
