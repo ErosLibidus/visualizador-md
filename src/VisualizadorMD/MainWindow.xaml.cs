@@ -35,15 +35,15 @@ public partial class MainWindow : Window
         Height = _settings.Height;
         if (_settings.Maximized) WindowState = WindowState.Maximized;
 
-        // Espera a que el editor termine de guardar antes de recargar.
+        // Espera a que el otro programa termine de guardar antes de recargar.
         _reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _reloadTimer.Tick += async (_, _) =>
         {
             _reloadTimer.Stop();
-            await ReloadAsync();
-            StatusRight.Text = $"Actualizado {DateTime.Now:HH:mm:ss}";
+            await OnDiskChangedAsync();
         };
 
+        InitEditor();
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
@@ -108,9 +108,16 @@ public partial class MainWindow : Window
 
             El documento se actualiza solo cuando el archivo cambia en disco.
 
+            Con un archivo abierto, elegí cómo verlo en la barra:
+            **Vista previa** (con formato), **Original** (el texto Markdown, solo lectura)
+            o **Editar** (editor y vista previa en vivo, lado a lado).
+
             | Atajo | Acción |
             |---|---|
-            | <kbd>F5</kbd> | Recargar |
+            | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd> | Vista previa / Original / Editar |
+            | <kbd>Ctrl</kbd>+<kbd>E</kbd> | Entrar o salir de la edición |
+            | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Guardar |
+            | <kbd>F5</kbd> | Recargar desde el disco |
             | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Buscar en el documento |
             | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Imprimir |
             | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Exportar a PDF |
@@ -133,9 +140,12 @@ public partial class MainWindow : Window
         if (Core is null) { _pendingFile = full; return; }
 
         if (string.Equals(full, _currentFile, StringComparison.OrdinalIgnoreCase))
-            _ = ReloadAsync();
-        else
-            Core.Navigate(LocalFileHost.ToUrl(full));
+        {
+            _ = ReloadFromDiskAsync();
+            return;
+        }
+        if (!ConfirmLeave()) return;
+        Core.Navigate(LocalFileHost.ToUrl(full));
     }
 
     private void SetCurrentFile(string? file)
@@ -148,9 +158,13 @@ public partial class MainWindow : Window
 
         var hasFile = file is not null;
         ReloadButton.IsEnabled = PrintButton.IsEnabled = PdfButton.IsEnabled = FolderButton.IsEnabled = hasFile;
-        Title = hasFile ? $"{Path.GetFileName(file)} - Visualizador de Markdown" : "Visualizador de Markdown";
         StatusText.Text = file ?? "Listo";
         StatusRight.Text = "";
+
+        try { LoadEditorFromDisk(keepPosition: false); }
+        catch (Exception ex) { SetEditorText("", false); StatusRight.Text = "No se pudo leer: " + ex.Message; }
+        UpdateTitle();
+        UpdateModeButtons();
 
         if (file is null) return;
         try
@@ -199,7 +213,10 @@ public partial class MainWindow : Window
             }
             else if (MarkdownRenderer.IsMarkdown(path))
             {
-                var md = MarkdownRenderer.ReadText(path);
+                // Con cambios sin guardar se muestra lo que hay en el editor, no lo del disco.
+                var md = _isDirty && string.Equals(path, _currentFile, StringComparison.OrdinalIgnoreCase)
+                    ? Editor.Text
+                    : MarkdownRenderer.ReadText(path);
                 e.Response = HtmlResponse(env, 200, "OK", MarkdownRenderer.RenderPage(md, Path.GetFileName(path)));
             }
             else
@@ -231,7 +248,16 @@ public partial class MainWindow : Window
         var local = LocalFileHost.ToPath(uri);
         if (local is not null)
         {
-            if (MarkdownRenderer.IsMarkdown(local)) return;
+            if (MarkdownRenderer.IsMarkdown(local))
+            {
+                // Ir a otro documento con cambios sin guardar: preguntar antes (fuera del evento).
+                if (_isDirty && !string.Equals(local, _currentFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    e.Cancel = true;
+                    Dispatcher.BeginInvoke(() => { if (ConfirmLeave()) Core?.Navigate(uri); });
+                }
+                return;
+            }
             e.Cancel = true;
             if (File.Exists(local) || Directory.Exists(local)) OpenExternal(local);
             else StatusRight.Text = "No existe: " + local;
@@ -287,7 +313,7 @@ public partial class MainWindow : Window
     // ───────────────────────────── Comandos ─────────────────────────────
 
     private void Open_Click(object sender, RoutedEventArgs e) => ShowOpenDialog();
-    private async void Reload_Click(object sender, RoutedEventArgs e) => await ReloadAsync();
+    private async void Reload_Click(object sender, RoutedEventArgs e) => await ReloadFromDiskAsync();
     private void Back_Click(object sender, RoutedEventArgs e) { if (Core?.CanGoBack == true) Core.GoBack(); }
     private void Forward_Click(object sender, RoutedEventArgs e) { if (Core?.CanGoForward == true) Core.GoForward(); }
     private void Print_Click(object sender, RoutedEventArgs e) => Print();
@@ -315,7 +341,8 @@ public partial class MainWindow : Window
     private void Print()
     {
         if (Core is null || _currentFile is null) return;
-        Core.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
+        // En modo Original la vista previa está oculta: se usa el diálogo de impresión de Windows.
+        Core.ShowPrintUI(WebView.IsVisible ? CoreWebView2PrintDialogKind.Browser : CoreWebView2PrintDialogKind.System);
     }
 
     private async void ExportPdf()
@@ -348,23 +375,32 @@ public partial class MainWindow : Window
         {
             case Key.O when ctrl: e.Handled = true; ShowOpenDialog(); break;
             case Key.F5:
-            case Key.R when ctrl: e.Handled = true; await ReloadAsync(); break;
+            case Key.R when ctrl: e.Handled = true; await ReloadFromDiskAsync(); break;
             case Key.P when ctrl && !shift: e.Handled = true; Print(); break;
             case Key.S when ctrl && shift: e.Handled = true; ExportPdf(); break;
+            case Key.S when ctrl: e.Handled = true; Save(); break;
             case Key.T when ctrl: e.Handled = true; CycleTheme(); break;
+            case Key.E when ctrl: e.Handled = true; SetMode(_mode == ViewMode.Edit ? ViewMode.Preview : ViewMode.Edit); break;
+            case Key.D1 or Key.NumPad1 when ctrl: e.Handled = true; SetMode(ViewMode.Preview); break;
+            case Key.D2 or Key.NumPad2 when ctrl: e.Handled = true; SetMode(ViewMode.Source); break;
+            case Key.D3 or Key.NumPad3 when ctrl: e.Handled = true; SetMode(ViewMode.Edit); break;
         }
     }
 
     // ───────────────────────────── Arrastrar y soltar ─────────────────────────────
+    // Solo se interceptan archivos: arrastrar texto dentro del editor sigue funcionando.
 
     private void Window_DragOver(object sender, DragEventArgs e)
     {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
         e.Effects = GetDroppedMarkdown(e) is not null ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
     private void Window_Drop(object sender, DragEventArgs e)
     {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Handled = true;
         if (GetDroppedMarkdown(e) is { } file) OpenFile(file);
     }
 
@@ -408,7 +444,9 @@ public partial class MainWindow : Window
         SetBrush("BarHover", dark ? "#3A3A3A" : "#E0E0E0");
         SetBrush("BarBorder", dark ? "#333333" : "#DDDDDD");
         SetBrush("BarMuted", dark ? "#A0A0A0" : "#666666");
+        SetBrush("BarActive", dark ? "#1F3A5F" : "#D6E4FA");
         SetDarkTitleBar(dark);
+        ApplyEditorTheme(dark);
 
         // Evita el destello blanco al cargar en modo oscuro.
         WebView.DefaultBackgroundColor = dark
@@ -454,6 +492,12 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (!ConfirmLeave())
+        {
+            e.Cancel = true;
+            return;
+        }
+
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _watcher?.Dispose();
 

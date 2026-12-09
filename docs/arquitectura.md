@@ -38,6 +38,23 @@ flowchart LR
 | Host local | `src/VisualizadorMD/LocalFileHost.cs` | `C:\docs\a.md` ↔ `https://visor.local/C:/docs/a.md`, tipos MIME. |
 | Renderizador | `src/VisualizadorMD/MarkdownRenderer.cs` | Markdown → HTML (Markdig), CSS claro/oscuro/impresión, codificación. |
 | Ajustes | `src/VisualizadorMD/AppSettings.cs` | Tema y tamaño de ventana en `%LOCALAPPDATA%\VisualizadorMD`. |
+| Editor | `src/VisualizadorMD/MainWindow.Editor.cs` | Modos Vista previa / Original / Editar, guardado y cambios pendientes. |
+| Resaltado | `src/VisualizadorMD/MarkdownHighlighting.cs` | Colores de sintaxis Markdown para AvalonEdit, claro y oscuro. |
+
+### Modos de visualización
+
+```mermaid
+flowchart LR
+    VP["Vista previa<br/>(WebView2)"] <-- "Ctrl+1 / Ctrl+2" --> OR["Original<br/>(AvalonEdit, solo lectura)"]
+    OR <-- "Ctrl+2 / Ctrl+3" --> ED["Editar<br/>(AvalonEdit + WebView2)"]
+    ED -- "escribís → 350 ms" --> LIVE["Vista previa en vivo<br/>(reemplaza el HTML del artículo,<br/>sin recargar la página)"]
+    ED -- "Ctrl+S" --> DISCO[("Archivo .md<br/>misma codificación")]
+```
+
+- El editor siempre tiene cargado el archivo actual. En **Original** está en solo lectura y en **Editar** se puede modificar.
+- Mientras hay cambios sin guardar (● en el título), la vista previa muestra el texto del editor, no el del disco.
+- Si el archivo cambia en disco: sin cambios pendientes se recarga solo; con cambios pendientes la app pregunta antes de descartarlos.
+- Al abrir otro documento, seguir un enlace o cerrar con cambios pendientes, la app pregunta si guardarlos.
 
 ## 2. Qué pasa al abrir un archivo
 

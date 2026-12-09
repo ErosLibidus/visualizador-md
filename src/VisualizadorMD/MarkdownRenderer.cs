@@ -19,9 +19,12 @@ public static class MarkdownRenderer
     public static bool IsMarkdown(string path) =>
         Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Solo el HTML del documento, sin la página (se usa para la vista previa en vivo).</summary>
+    public static string RenderBody(string markdown) => Markdown.ToHtml(markdown, Pipeline);
+
     public static string RenderPage(string markdown, string title)
     {
-        var body = Markdown.ToHtml(markdown, Pipeline);
+        var body = RenderBody(markdown);
         return $$"""
             <!DOCTYPE html>
             <html lang="es">
@@ -41,8 +44,13 @@ public static class MarkdownRenderer
             """;
     }
 
-    /// <summary>Lee el archivo tolerando que otro programa lo tenga abierto y detecta la codificación.</summary>
-    public static string ReadText(string path)
+    public static string ReadText(string path) => ReadDocument(path).Text;
+
+    /// <summary>
+    /// Lee el archivo tolerando que otro programa lo tenga abierto y detecta la codificación,
+    /// que se devuelve para guardar después con la misma (con o sin BOM, UTF-8/UTF-16 o ANSI).
+    /// </summary>
+    public static (string Text, Encoding Encoding) ReadDocument(string path)
     {
         byte[] bytes;
         using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -56,12 +64,17 @@ public static class MarkdownRenderer
         {
             // UTF-8 estricto (o UTF-16/32 si hay BOM).
             using var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(false, true), true);
-            return reader.ReadToEnd();
+            var text = reader.ReadToEnd();
+            var enc = reader.CurrentEncoding;
+            if (enc is UTF8Encoding)
+                enc = new UTF8Encoding(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF);
+            return (text, enc);
         }
         catch (DecoderFallbackException)
         {
             // Archivos viejos guardados en ANSI (Windows-1252).
-            return Encoding.GetEncoding(1252).GetString(bytes);
+            var ansi = Encoding.GetEncoding(1252);
+            return (ansi.GetString(bytes), ansi);
         }
     }
 

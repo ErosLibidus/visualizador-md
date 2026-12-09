@@ -2,10 +2,11 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
         Title="Visualizador de Markdown" Icon="app.ico"
-        Width="1000" Height="780" MinWidth="480" MinHeight="320"
+        Width="1000" Height="780" MinWidth="560" MinHeight="320"
         WindowStartupLocation="CenterScreen"
-        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
+        AllowDrop="True" PreviewDragOver="Window_DragOver" PreviewDrop="Window_Drop"
         PreviewKeyDown="Window_PreviewKeyDown"
         Loaded="Window_Loaded" Closing="Window_Closing"
         Background="{DynamicResource BarBackground}">
@@ -16,6 +17,7 @@
         <SolidColorBrush x:Key="BarHover" Color="#E0E0E0"/>
         <SolidColorBrush x:Key="BarBorder" Color="#DDDDDD"/>
         <SolidColorBrush x:Key="BarMuted" Color="#666666"/>
+        <SolidColorBrush x:Key="BarActive" Color="#D6E4FA"/>
 
         <!-- Botón plano: el glifo va en Tag y el texto en Content -->
         <Style x:Key="BarButton" TargetType="Button">
@@ -65,15 +67,34 @@
                         ToolTip="Abrir archivo (Ctrl+O)" Click="Open_Click"/>
                 <Button x:Name="ReloadButton" Style="{StaticResource BarButton}" Tag="&#xE72C;" Content="Recargar"
                         ToolTip="Recargar (F5)" Click="Reload_Click" IsEnabled="False"/>
-                <Button x:Name="FolderButton" Style="{StaticResource BarButton}" Tag="&#xEC50;" Content="Carpeta"
+                <Button x:Name="FolderButton" Style="{StaticResource BarButton}" Tag="&#xEC50;"
                         ToolTip="Mostrar en el Explorador" Click="Folder_Click" IsEnabled="False"/>
+
+                <!-- Modos de visualización -->
+                <Border Margin="10,0,0,0" Padding="2" CornerRadius="6" BorderThickness="1"
+                        BorderBrush="{DynamicResource BarBorder}">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="PreviewModeButton" Style="{StaticResource BarButton}" Tag="&#xE7B3;"
+                                Content="Vista previa" ToolTip="Ver el documento con formato (Ctrl+1)"
+                                Click="PreviewMode_Click" IsEnabled="False"/>
+                        <Button x:Name="SourceModeButton" Style="{StaticResource BarButton}" Tag="&#xE943;"
+                                Content="Original" ToolTip="Ver el .md original, solo lectura (Ctrl+2)"
+                                Click="SourceMode_Click" IsEnabled="False"/>
+                        <Button x:Name="EditModeButton" Style="{StaticResource BarButton}" Tag="&#xE70F;"
+                                Content="Editar" ToolTip="Editar con vista previa en vivo (Ctrl+3 o Ctrl+E)"
+                                Click="EditMode_Click" IsEnabled="False"/>
+                    </StackPanel>
+                </Border>
+                <Button x:Name="SaveButton" Style="{StaticResource BarButton}" Tag="&#xE74E;" Content="Guardar"
+                        Margin="6,0,0,0" ToolTip="Guardar (Ctrl+S)" Click="Save_Click"
+                        IsEnabled="False" Visibility="Collapsed"/>
 
                 <Button DockPanel.Dock="Right" x:Name="ThemeButton" Style="{StaticResource BarButton}" Tag="&#xE706;"
                         Content="Tema: Sistema" ToolTip="Cambiar tema (Ctrl+T)" Click="Theme_Click"/>
-                <Button DockPanel.Dock="Right" x:Name="PdfButton" Style="{StaticResource BarButton}" Tag="&#xE74E;"
-                        Content="PDF" ToolTip="Exportar a PDF (Ctrl+Shift+S)" Click="Pdf_Click" IsEnabled="False"/>
+                <Button DockPanel.Dock="Right" x:Name="PdfButton" Style="{StaticResource BarButton}" Tag="&#xEA90;"
+                        ToolTip="Exportar a PDF (Ctrl+Shift+S)" Click="Pdf_Click" IsEnabled="False"/>
                 <Button DockPanel.Dock="Right" x:Name="PrintButton" Style="{StaticResource BarButton}" Tag="&#xE749;"
-                        Content="Imprimir" ToolTip="Imprimir (Ctrl+P)" Click="Print_Click" IsEnabled="False"/>
+                        ToolTip="Imprimir (Ctrl+P)" Click="Print_Click" IsEnabled="False"/>
             </DockPanel>
         </Border>
 
@@ -86,6 +107,24 @@
             </DockPanel>
         </Border>
 
-        <wv2:WebView2 x:Name="WebView"/>
+        <!-- Contenido: editor (Original / Editar) y vista previa, lado a lado en modo Editar -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="EditorColumn" Width="0"/>
+                <ColumnDefinition x:Name="SplitterColumn" Width="0"/>
+                <ColumnDefinition x:Name="PreviewColumn" Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <ae:TextEditor x:Name="Editor" Grid.Column="0" Visibility="Collapsed"
+                           FontFamily="Cascadia Mono, Consolas, Courier New" FontSize="14"
+                           ShowLineNumbers="True" WordWrap="True" Padding="6,8,8,8"
+                           HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"/>
+
+            <GridSplitter x:Name="Splitter" Grid.Column="1" Width="5" Visibility="Collapsed"
+                          HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"
+                          Background="{DynamicResource BarBorder}" ToolTip="Arrastrá para cambiar el ancho"/>
+
+            <wv2:WebView2 x:Name="WebView" Grid.Column="2"/>
+        </Grid>
     </DockPanel>
 </Window>
