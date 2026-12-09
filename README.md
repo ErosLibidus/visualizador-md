@@ -82,3 +82,7 @@ GitHub Actions ([release.yml](.github/workflows/release.yml)) compila el MSI y c
 - Panel lateral con el índice de títulos.
 - Diagramas Mermaid, que requieren habilitar scripts de forma controlada.
 - Instalador para ARM64.
+
+## Licencia
+
+[GNU General Public License v3.0](LICENSE).
