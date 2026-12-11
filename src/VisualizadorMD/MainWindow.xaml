@@ -64,7 +64,7 @@
                 <Button x:Name="ForwardButton" Style="{StaticResource BarButton}" Tag="&#xE72A;"
                         ToolTip="Adelante (Alt+Derecha)" Click="Forward_Click" IsEnabled="False"/>
                 <Button Style="{StaticResource BarButton}" Tag="&#xE838;" Content="Abrir"
-                        ToolTip="Abrir archivo (Ctrl+O)" Click="Open_Click"/>
+                        ToolTip="Abrir un Markdown, o un PDF para convertirlo (Ctrl+O)" Click="Open_Click"/>
                 <Button x:Name="ReloadButton" Style="{StaticResource BarButton}" Tag="&#xE72C;" Content="Recargar"
                         ToolTip="Recargar (F5)" Click="Reload_Click" IsEnabled="False"/>
                 <Button x:Name="FolderButton" Style="{StaticResource BarButton}" Tag="&#xEC50;"

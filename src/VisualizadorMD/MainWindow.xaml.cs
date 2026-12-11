@@ -108,6 +108,9 @@ public partial class MainWindow : Window
 
             El documento se actualiza solo cuando el archivo cambia en disco.
 
+            **¿Tenés un PDF?** Abrilo o arrastralo acá: se convierte a Markdown (títulos, listas,
+            negritas, enlaces e imágenes) y se abre en modo **Editar** para que lo revises.
+
             Con un archivo abierto, elegí cómo verlo en la barra:
             **Vista previa** (con formato), **Original** (el texto Markdown, solo lectura)
             o **Editar** (editor y vista previa en vivo, lado a lado).
@@ -139,6 +142,12 @@ public partial class MainWindow : Window
         if (!File.Exists(full)) { ShowError($"No se encontró el archivo:\n{full}"); return; }
         if (Core is null) { _pendingFile = full; return; }
 
+        if (IsPdf(full))
+        {
+            _ = ConvertPdfAsync(full);
+            return;
+        }
+
         if (string.Equals(full, _currentFile, StringComparison.OrdinalIgnoreCase))
         {
             _ = ReloadFromDiskAsync();
@@ -165,6 +174,7 @@ public partial class MainWindow : Window
         catch (Exception ex) { SetEditorText("", false); StatusRight.Text = "No se pudo leer: " + ex.Message; }
         UpdateTitle();
         UpdateModeButtons();
+        AfterDocumentOpened();
 
         if (file is null) return;
         try
@@ -269,8 +279,8 @@ public partial class MainWindow : Window
         // Archivo soltado sobre el documento.
         if (Uri.TryCreate(uri, UriKind.Absolute, out var u) && u.IsFile)
         {
-            if (MarkdownRenderer.IsMarkdown(u.LocalPath)) OpenFile(u.LocalPath);
-            else StatusRight.Text = "Solo se pueden abrir archivos Markdown";
+            if (MarkdownRenderer.IsMarkdown(u.LocalPath) || IsPdf(u.LocalPath)) OpenFile(u.LocalPath);
+            else StatusRight.Text = "Solo se pueden abrir archivos Markdown o PDF";
             return;
         }
 
@@ -331,8 +341,8 @@ public partial class MainWindow : Window
         var exts = string.Join(";", MarkdownRenderer.Extensions.Select(x => "*" + x));
         var dlg = new OpenFileDialog
         {
-            Title = "Abrir archivo Markdown",
-            Filter = $"Markdown ({exts})|{exts}|Todos los archivos (*.*)|*.*",
+            Title = "Abrir Markdown, o un PDF para convertirlo a Markdown",
+            Filter = $"Markdown y PDF ({exts};*.pdf)|{exts};*.pdf|Markdown ({exts})|{exts}|PDF para convertir (*.pdf)|*.pdf|Todos los archivos (*.*)|*.*",
             InitialDirectory = _currentFile is null ? null : Path.GetDirectoryName(_currentFile),
         };
         if (dlg.ShowDialog(this) == true) OpenFile(dlg.FileName);
@@ -406,7 +416,7 @@ public partial class MainWindow : Window
 
     private static string? GetDroppedMarkdown(DragEventArgs e) =>
         e.Data.GetData(DataFormats.FileDrop) is string[] files
-            ? files.FirstOrDefault(MarkdownRenderer.IsMarkdown)
+            ? files.FirstOrDefault(f => MarkdownRenderer.IsMarkdown(f) || IsPdf(f))
             : null;
 
     // ───────────────────────────── Tema ─────────────────────────────

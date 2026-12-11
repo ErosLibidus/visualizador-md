@@ -40,6 +40,22 @@ flowchart LR
 | Ajustes | `src/VisualizadorMD/AppSettings.cs` | Tema y tamaño de ventana en `%LOCALAPPDATA%\VisualizadorMD`. |
 | Editor | `src/VisualizadorMD/MainWindow.Editor.cs` | Modos Vista previa / Original / Editar, guardado y cambios pendientes. |
 | Resaltado | `src/VisualizadorMD/MarkdownHighlighting.cs` | Colores de sintaxis Markdown para AvalonEdit, claro y oscuro. |
+| Conversión PDF | `src/VisualizadorMD/PdfConverter.cs`, `MainWindow.Pdf.cs` | PDF → Markdown con PdfPig; abre el resultado en modo Editar. |
+
+### Conversión de PDF a Markdown
+
+```mermaid
+flowchart LR
+    PDF["archivo.pdf<br/>(Abrir, arrastrar,<br/>Abrir con o --pdf-a-md)"] --> PIG["PdfPig<br/>letras → palabras → bloques<br/>en orden de lectura"]
+    PIG --> CLAS["Clasificación<br/>títulos por tamaño de letra,<br/>listas, negrita, enlaces"]
+    CLAS --> LIMP["Limpieza<br/>encabezados/pies repetidos,<br/>números de página, guiones"]
+    LIMP --> MD[("archivo.md<br/>+ archivo_imagenes/")]
+    MD --> ED["Se abre en modo Editar<br/>para revisar"]
+```
+
+- El tamaño de letra más frecuente es el texto normal. Los tamaños mayores, de más grande a más chico, son `#`, `##`, `###` y `####`. Una línea corta toda en negrita es un título del nivel siguiente.
+- Las viñetas pueden ser caracteres (`•`, `-`, los de Word en la fuente Symbol) o figuras dibujadas a la izquierda de la línea, como las de Chrome/Edge.
+- Si el PDF no tiene texto en ninguna página (escaneado), no se escribe nada y la app avisa: no hay OCR.
 
 ### Modos de visualización
 

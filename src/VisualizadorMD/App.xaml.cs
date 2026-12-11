@@ -16,11 +16,43 @@ public partial class App : Application
 
         DispatcherUnhandledException += OnUnhandledException;
 
+        // Conversión sin ventana: VisualizadorMD.exe --pdf-a-md entrada.pdf [salida.md]
+        // Código de salida: 0 = ok, 1 = error, 2 = el PDF no tiene texto (escaneado).
+        if (e.Args.Length >= 2 && e.Args[0].Equals("--pdf-a-md", StringComparison.OrdinalIgnoreCase))
+        {
+            Shutdown(ConvertFromCommandLine(e.Args[1], e.Args.Length >= 3 ? e.Args[2] : null));
+            return;
+        }
+
         // "VisualizadorMD.exe archivo.md" (también lo usa "Abrir con..." del Explorador).
         var file = e.Args.FirstOrDefault(a => !a.StartsWith('-'));
         var window = new MainWindow(file);
         MainWindow = window;
         window.Show();
+    }
+
+    private static int ConvertFromCommandLine(string pdf, string? md)
+    {
+        try
+        {
+            pdf = Path.GetFullPath(pdf);
+            md = Path.GetFullPath(md ?? Path.ChangeExtension(pdf, ".md"));
+            var result = PdfConverter.Convert(pdf, md);
+            if (!result.HasText) return 2;
+            File.WriteAllText(md, result.Markdown, new UTF8Encoding(false));
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                Directory.CreateDirectory(AppSettings.Folder);
+                File.AppendAllText(Path.Combine(AppSettings.Folder, "errores.log"),
+                    $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] --pdf-a-md {pdf}: {ex}{Environment.NewLine}{Environment.NewLine}");
+            }
+            catch { }
+            return 1;
+        }
     }
 
     private void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

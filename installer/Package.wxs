@@ -75,6 +75,8 @@
         <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]VisualizadorMD.exe&quot; &quot;%1&quot;" />
         <RegistryValue Key="SupportedTypes" Name=".md" Type="string" Value="" />
         <RegistryValue Key="SupportedTypes" Name=".markdown" Type="string" Value="" />
+        <!-- Los PDF se convierten a Markdown al abrirlos con el visualizador. -->
+        <RegistryValue Key="SupportedTypes" Name=".pdf" Type="string" Value="" />
       </RegistryKey>
 
       <RegistryValue Root="HKLM" Key="Software\Classes\.md\OpenWithProgids" Name="VisualizadorMD.Markdown" Type="string" Value="" />
